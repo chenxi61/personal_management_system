@@ -4,6 +4,18 @@
 
 ## 安装与启动
 
+### 讯飞AI解读
+
+已接入用户提供的MaaS HTTP接口，模型为 `spark-x2.6-4b`。不需要另装requests。将 `.streamlit/secrets.example.toml` 复制为 `.streamlit/secrets.toml`，填写真实api_key和自定义access_code。不要把真实secrets.toml上传GitHub。也可以用环境变量 SPARK_API_KEY、SPARK_ACCESS_CODE 配置。
+
+阿里云更新前先停止服务并备份整个data目录；解压新版代码到 `/opt/growth_archive`，保留data和原secrets.toml。编辑 `/opt/growth_archive/.streamlit/secrets.toml` 后执行 `systemctl restart growth-archive`。不要把示例密钥当作真实密钥。
+
+网页中补充个人背景，输入AI口令，勾选发送数据的同意项，点击生成。将发送全部档案的名称、类型、备注和日期，不发送PDF文件内容。参考目录内置为用户两张图片的人工转录，84项编号保持一致，未联网核验，也不是学校保研加分政策。第46项图片含“官网”字样，名称待核实。模型分析仅供规划参考，需要核实目录名称、赛道和本校规则。
+
+同一会话60秒间隔和结果复用用于减少重复调用；口令仅限制AI调用，不限制档案读写。在线系统仍是共享数据库，口令不是多用户登录或强限流。未配置口令时所有访问者都能使用API。不要在公开演示档案中放隐私数据。
+
+使用真实密钥的在线请求尚未代测。离线检查不代表模型服务额度和网络已验证。
+
 Windows 用户完整解压 ZIP 后双击 `启动系统.bat`。脚本从新到旧检测64位稳定版 Python 3.15、3.14、3.13、3.12、3.11、3.10，优先使用较新的已安装版本。每个版本使用独立 `.runtime` 环境，避免沿用旧 `.venv`。
 
 没有可用环境时，通过Windows的winget尝试安装范围内较新的Python最新补丁版；如依赖安装失败，会尝试其他版本。可能出现系统安装提示。电脑没有winget时，需手动安装64位Python稳定版，并勾选 Add Python to PATH。

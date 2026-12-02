@@ -901,10 +901,46 @@ def main() -> None:
             value=2,
             format_func=lambda value: {1: "简洁", 2: "标准", 3: "详细"}[value],
         )
-        if st.button("生成成长建议", use_container_width=True):
-            st.session_state["insight"] = generate_insight(records, detail_level)
-        insight = st.session_state.get("insight", "点击按钮，根据当前完整档案生成一份本地成长建议。")
-        st.markdown(f'<div class="insight-box">{html.escape(insight)}</div>', unsafe_allow_html=True)
+        from spark_insight import build_payload, fingerprint, generate, reference_text
+        import hmac
+        import time
+        try:
+            spark_config = dict(st.secrets.get("spark", {}))
+        except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
+            spark_config = {}
+        api_key = os.getenv("SPARK_API_KEY") or spark_config.get("api_key", "")
+        access_code = os.getenv("SPARK_ACCESS_CODE") or spark_config.get("access_code", "")
+        st.caption("模型：Spark-X2.6-4B · 依据：你提供的两张2023年赛事目录图片")
+        with st.expander("个人背景与参考目录"):
+            background = st.text_area("补充专业、年级、排名、英语、目标方向和每周可用时间（选填）", max_chars=2000)
+            st.caption("不清楚的信息可留空。目录不等于本校保研认定或加分规则。")
+            st.text(reference_text())
+        entered_code = st.text_input("AI使用口令", type="password") if access_code else ""
+        consent = st.checkbox("同意将完整档案的名称、类型、备注、日期及上述背景发送至讯飞生成解读（不发送PDF）")
+        if not api_key:
+            st.info("请先在服务器配置讯飞APIKEY，配置方式见README。")
+        if st.button("生成保研与成长解读", use_container_width=True, disabled=not api_key or not consent):
+            if access_code and not hmac.compare_digest(entered_code.encode(), str(access_code).encode()):
+                st.error("AI使用口令不正确。")
+            elif time.time() - st.session_state.get("spark_last_call", 0) < 60:
+                st.warning("请间隔60秒再生成。")
+            else:
+                try:
+                    payload = build_payload(records, background, detail_level)
+                    signature = fingerprint(payload)
+                    if signature != st.session_state.get("spark_signature"):
+                        st.session_state["spark_last_call"] = time.time()
+                        with st.spinner("正在结合赛事目录分析，请稍候…"):
+                            report = generate(payload, api_key)
+                        st.session_state["spark_report"] = report
+                        st.session_state["spark_signature"] = signature
+                        st.session_state["spark_report_time"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+                except ValueError as exc:
+                    st.error(str(exc))
+        if "spark_report" in st.session_state:
+            st.caption("上次成功生成：" + st.session_state["spark_report_time"] + "。档案变更后需重新生成。")
+            st.markdown(st.session_state["spark_report"])
+            st.download_button("下载AI解读", st.session_state["spark_report"], file_name="成长解读.md")
 
     st.subheader("各类型记录活跃度")
     st.caption("进度条按照当前数量最多的类别进行相对比较，仅用于观察记录分布。")
